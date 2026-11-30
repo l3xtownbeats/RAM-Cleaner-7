@@ -35,6 +35,9 @@ application = manifest.find("application")
 if application is None:
     raise SystemExit("ERROR: <application> not found in original manifest")
 
+# Keep the user-facing product name simple and consistent on TV and phones.
+application.set(A("label"), "RAM Cleaner")
+
 activity_name = ".CacheMaintenanceActivity"
 activity = next((x for x in application.findall("activity")
                 if x.get(A("name")) in (
