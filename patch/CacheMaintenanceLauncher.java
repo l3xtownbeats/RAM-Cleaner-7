@@ -180,7 +180,7 @@ public final class CacheMaintenanceLauncher {
             panelBackground.setCornerRadius(dp(10));
             panelBackground.setStroke(dp(1), Color.rgb(58, 76, 91));
             panel.setBackground(panelBackground);
-            panel.setElevation(dp(14));
+            if (android.os.Build.VERSION.SDK_INT >= 21) panel.setElevation(dp(14));
 
             LinearLayout brandRow = new LinearLayout(activity);
             brandRow.setGravity(Gravity.CENTER_VERTICAL);
