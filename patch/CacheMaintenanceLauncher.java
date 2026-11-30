@@ -8,11 +8,11 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 
 /**
- * Adds one compact floating button over the original screen.
+ * Adds one compact floating control over the original screen.
  * It does not add rows or alter the original screen's measured layout.
  */
 public final class CacheMaintenanceLauncher {
@@ -26,20 +26,17 @@ public final class CacheMaintenanceLauncher {
             final FrameLayout content = (FrameLayout) contentView;
             if (content.findViewWithTag(TAG) != null) return;
 
-            Button button = new Button(activity);
+            TextView button = new TextView(activity);
             button.setTag(TAG);
             button.setText("Cash Cleaner");
             button.setTextSize(13);
-            button.setAllCaps(false);
             button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
             button.setTextColor(Color.WHITE);
-            button.setMinHeight(0);
-            button.setMinimumHeight(0);
-            button.setMinWidth(0);
-            button.setMinimumWidth(0);
-            button.setPadding(dp(activity, 14), 0, dp(activity, 14), 0);
             button.setGravity(Gravity.CENTER);
+            button.setSingleLine(true);
+            button.setPadding(dp(activity, 14), 0, dp(activity, 14), 0);
             button.setFocusable(true);
+            button.setClickable(true);
 
             GradientDrawable shape = new GradientDrawable();
             shape.setColor(Color.rgb(31, 126, 82));
@@ -53,7 +50,7 @@ public final class CacheMaintenanceLauncher {
                 }
             });
 
-            // Overlay only: never append to the original LinearLayout/RelativeLayout.
+            // Overlay only: never append to or resize the original app's layout.
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, dp(activity, 40),
                     Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
