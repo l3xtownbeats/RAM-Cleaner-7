@@ -9,11 +9,12 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.PopupMenu;
 import android.widget.TextView;
 
 /**
- * Adds one compact floating control over the original screen.
- * It does not add rows or alter the original screen's measured layout.
+ * Compact overlay control. Long-pressing OK on Android TV opens the extra-functions menu.
+ * Original MainActivity and its RAM-cleaning implementation are not modified.
  */
 public final class CacheMaintenanceLauncher {
     private static final String TAG = "ramcleaner.cash.cleaner.button";
@@ -26,7 +27,7 @@ public final class CacheMaintenanceLauncher {
             final FrameLayout content = (FrameLayout) contentView;
             if (content.findViewWithTag(TAG) != null) return;
 
-            TextView button = new TextView(activity);
+            final TextView button = new TextView(activity);
             button.setTag(TAG);
             button.setText("Cash Cleaner");
             button.setTextSize(13);
@@ -44,21 +45,43 @@ public final class CacheMaintenanceLauncher {
             shape.setStroke(dp(activity, 1), Color.rgb(115, 220, 160));
             button.setBackground(shape);
 
+            // Short OK/click retains the one-tap cleaner behavior.
             button.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View view) {
-                    activity.startActivity(new Intent(activity, CacheMaintenanceActivity.class));
+                    launchCashKiller(activity);
                 }
             });
 
-            // Overlay only: never append to or resize the original app's layout.
+            // Hold OK on the TV remote to reveal additional functions.
+            button.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override public boolean onLongClick(View view) {
+                    showExtraFunctions(activity, button);
+                    return true;
+                }
+            });
+
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, dp(activity, 40),
                     Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
             lp.bottomMargin = dp(activity, 8);
             content.addView(button, lp);
         } catch (Throwable ignored) {
-            // The original RAM cleaner must continue to work if the optional button fails.
+            // Optional cache UI must never interfere with the original RAM cleaner.
         }
+    }
+
+    private static void showExtraFunctions(final Activity activity, View anchor) {
+        PopupMenu menu = new PopupMenu(activity, anchor);
+        menu.getMenu().add("Cash Killer — очистка кэша")
+                .setOnMenuItemClickListener(item -> {
+                    launchCashKiller(activity);
+                    return true;
+                });
+        menu.show();
+    }
+
+    private static void launchCashKiller(Activity activity) {
+        activity.startActivity(new Intent(activity, CacheMaintenanceActivity.class));
     }
 
     private static int dp(Activity activity, int value) {
