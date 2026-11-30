@@ -27,3 +27,6 @@ Workflow **Android APK build** запускается автоматически
 
 
 Сборка выполняется в GitHub Actions с JDK 17 и Android SDK Build Tools.
+
+
+Original APK integration workflow is under validation.
