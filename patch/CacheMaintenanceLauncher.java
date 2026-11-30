@@ -32,27 +32,27 @@ public final class CacheMaintenanceLauncher {
 
             final HoldMenuButton button = new HoldMenuButton(activity);
             button.setTag(TAG);
-            button.setText("CC");
-            button.setContentDescription("Cash Cleaner — очистка кэша");
-            button.setTextSize(12);
+            button.setText("К\nЭ\nШ");
+            button.setContentDescription("Cash Killer — дополнительные функции и очистка кэша");
+            button.setTextSize(10);
             button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
             button.setTextColor(Color.WHITE);
             button.setGravity(Gravity.CENTER);
             button.setSingleLine(true);
-            button.setPadding(0, 0, 0, 0);
+            button.setPadding(0, dp(activity, 5), 0, dp(activity, 5));
             button.setFocusable(true);
             button.setClickable(true);
 
             GradientDrawable shape = new GradientDrawable();
-            shape.setColor(Color.rgb(31, 126, 82));
-            shape.setCornerRadius(dp(activity, 22));
-            shape.setStroke(dp(activity, 1), Color.rgb(115, 220, 160));
+            shape.setColor(Color.rgb(35, 91, 67));
+            shape.setCornerRadius(dp(activity, 9));
+            shape.setStroke(dp(activity, 1), Color.rgb(82, 145, 111));
             button.setBackground(shape);
 
             button.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View view) {
-                    // Short OK/click runs the cleaner directly.
-                    launchCashKiller(activity);
+                    // The edge tab opens the additional-functions panel.
+                    showSideFunctions(activity, button);
                 }
             });
             button.setOnLongClickListener(new View.OnLongClickListener() {
@@ -63,10 +63,9 @@ public final class CacheMaintenanceLauncher {
             });
 
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                    dp(activity, 44), dp(activity, 44),
-                    Gravity.BOTTOM | Gravity.RIGHT);
-            lp.rightMargin = dp(activity, 10);
-            lp.bottomMargin = dp(activity, 10);
+                    dp(activity, 34), dp(activity, 76),
+                    Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+            lp.rightMargin = 0;
             content.addView(button, lp);
         } catch (Throwable ignored) {
             // Optional cache UI must never interfere with the original RAM cleaner.
@@ -178,9 +177,10 @@ public final class CacheMaintenanceLauncher {
         anchor.getLocationOnScreen(location);
         int screenWidth = activity.getResources().getDisplayMetrics().widthPixels;
         int panelWidth = dp(activity, 224);
-        int x = location[0] + anchor.getWidth() + dp(activity, 8);
+        // The tab is attached to the right screen edge, so open the panel to its left.
+        int x = location[0] - panelWidth - dp(activity, 8);
         if (x + panelWidth > screenWidth) {
-            x = location[0] - panelWidth - dp(activity, 8);
+            x = screenWidth - panelWidth - dp(activity, 8);
         }
         if (x < dp(activity, 4)) x = dp(activity, 4);
         int y = location[1] - dp(activity, 6);
