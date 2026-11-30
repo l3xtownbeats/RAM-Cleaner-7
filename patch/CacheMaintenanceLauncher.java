@@ -167,38 +167,100 @@ public final class CacheMaintenanceLauncher {
         private void showAdditionalFunctions() {
             if (activity.isFinishing() || menu != null && menu.isShowing()) return;
 
+            // Full-screen, responsive dark/emerald interface shared by phone and Android TV.
+            FrameLayout fullWindow = new FrameLayout(activity);
+            fullWindow.setBackgroundColor(Color.rgb(8, 15, 17));
+
             LinearLayout panel = new LinearLayout(activity);
             panel.setOrientation(LinearLayout.VERTICAL);
-            panel.setPadding(dp(12), dp(10), dp(12), dp(12));
+            panel.setPadding(dp(28), dp(26), dp(28), dp(24));
 
-            GradientDrawable panelBackground = new GradientDrawable();
-            panelBackground.setColor(Color.rgb(27, 31, 35));
-            panelBackground.setCornerRadius(dp(10));
-            panelBackground.setStroke(dp(1), Color.rgb(75, 151, 111));
+            GradientDrawable panelBackground = new GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    new int[] { Color.rgb(13, 25, 27), Color.rgb(20, 34, 31),
+                            Color.rgb(10, 17, 20) });
             panel.setBackground(panelBackground);
 
-            TextView heading = new TextView(activity);
-            heading.setText("ДОПОЛНИТЕЛЬНЫЕ ФУНКЦИИ");
-            heading.setTextColor(Color.rgb(174, 190, 181));
-            heading.setTextSize(10);
-            heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-            heading.setPadding(dp(4), dp(1), dp(4), dp(9));
-            panel.addView(heading, new LinearLayout.LayoutParams(
+            LinearLayout brandRow = new LinearLayout(activity);
+            brandRow.setGravity(Gravity.CENTER_VERTICAL);
+            brandRow.setOrientation(LinearLayout.HORIZONTAL);
+
+            TextView brand = new TextView(activity);
+            brand.setText("RAM CLEANER");
+            brand.setTextColor(Color.WHITE);
+            brand.setTextSize(15);
+            brand.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            brandRow.addView(brand, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView sectionNumber = new TextView(activity);
+            sectionNumber.setText("01  /  01");
+            sectionNumber.setTextColor(Color.rgb(139, 190, 160));
+            sectionNumber.setTextSize(11);
+            sectionNumber.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+            sectionNumber.setPadding(dp(10), dp(6), dp(10), dp(6));
+            GradientDrawable badge = new GradientDrawable();
+            badge.setColor(Color.rgb(27, 55, 43));
+            badge.setCornerRadius(dp(20));
+            badge.setStroke(dp(1), Color.rgb(59, 112, 82));
+            sectionNumber.setBackground(badge);
+            brandRow.addView(sectionNumber);
+            panel.addView(brandRow, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-            TextView cashKiller = new TextView(activity);
-            cashKiller.setText("01  Cash Killer Cleaner");
-            cashKiller.setContentDescription("01 Cash Killer Cleaner — очистка кэша");
-            cashKiller.setTextColor(Color.WHITE);
-            cashKiller.setTextSize(15);
-            cashKiller.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            TextView heading = new TextView(activity);
+            heading.setText("Дополнительные функции");
+            heading.setTextColor(Color.WHITE);
+            heading.setTextSize(25);
+            heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            heading.setPadding(0, dp(34), 0, dp(7));
+            panel.addView(heading);
+
+            TextView description = new TextView(activity);
+            description.setText("Инструменты обслуживания устройства");
+            description.setTextColor(Color.rgb(155, 174, 166));
+            description.setTextSize(14);
+            description.setPadding(0, 0, 0, dp(22));
+            panel.addView(description);
+
+            View accentLine = new View(activity);
+            GradientDrawable accent = new GradientDrawable();
+            accent.setColor(Color.rgb(75, 181, 119));
+            accent.setCornerRadius(dp(2));
+            accentLine.setBackground(accent);
+            panel.addView(accentLine, new LinearLayout.LayoutParams(dp(54), dp(3)));
+
+            TextView actionLabel = new TextView(activity);
+            actionLabel.setText("ОЧИСТКА");
+            actionLabel.setTextColor(Color.rgb(139, 190, 160));
+            actionLabel.setTextSize(10);
+            actionLabel.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            actionLabel.setPadding(0, dp(30), 0, dp(10));
+            panel.addView(actionLabel);
+
+            LinearLayout cashKiller = new LinearLayout(activity);
+            cashKiller.setOrientation(LinearLayout.VERTICAL);
             cashKiller.setGravity(Gravity.CENTER_VERTICAL);
-            cashKiller.setSingleLine(true);
-            cashKiller.setPadding(dp(13), 0, dp(13), 0);
+            cashKiller.setPadding(dp(18), dp(12), dp(18), dp(12));
             cashKiller.setFocusable(true);
             cashKiller.setFocusableInTouchMode(true);
             cashKiller.setClickable(true);
+            cashKiller.setContentDescription("01 Cash Killer Cleaner — очистка кэша");
             cashKiller.setBackground(createButtonBackground());
+
+            TextView cashTitle = new TextView(activity);
+            cashTitle.setText("01   CASH KILLER CLEANER");
+            cashTitle.setTextColor(Color.WHITE);
+            cashTitle.setTextSize(15);
+            cashTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            cashKiller.addView(cashTitle);
+
+            TextView cashSubtitle = new TextView(activity);
+            cashSubtitle.setText("Запустить очистку доступного кэша");
+            cashSubtitle.setTextColor(Color.rgb(193, 218, 202));
+            cashSubtitle.setTextSize(12);
+            cashSubtitle.setPadding(0, dp(6), 0, 0);
+            cashKiller.addView(cashSubtitle);
 
             cashKiller.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View view) {
@@ -206,23 +268,30 @@ public final class CacheMaintenanceLauncher {
                     closeMenuSmoothlyAndLaunch();
                 }
             });
+            cashKiller.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+                @Override public void onFocusChange(View view, boolean focused) {
+                    view.animate().scaleX(focused ? 1.015f : 1.0f)
+                            .scaleY(focused ? 1.015f : 1.0f)
+                            .setDuration(130L).start();
+                }
+            });
 
             panel.addView(cashKiller, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(82)));
 
-            // Full-window overlay: exactly follows the original app window bounds.
-            FrameLayout fullWindow = new FrameLayout(activity);
-            fullWindow.setLayoutParams(new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT));
-            fullWindow.setBackground(new ColorDrawable(0x66000000));
+            View flexibleSpace = new View(activity);
+            panel.addView(flexibleSpace, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-            LinearLayout.LayoutParams panelParams = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT);
-            panel.setLayoutParams(panelParams);
-            panel.setPadding(dp(20), dp(20), dp(20), dp(20));
-            panel.setBackgroundColor(Color.rgb(27, 31, 35));
+            TextView footer = new TextView(activity);
+            footer.setText("Выберите функцию кнопкой OK   •   Для выхода нажмите Назад");
+            footer.setTextColor(Color.rgb(125, 148, 139));
+            footer.setTextSize(11);
+            footer.setGravity(Gravity.CENTER_VERTICAL);
+            footer.setPadding(0, dp(18), 0, 0);
+            panel.addView(footer, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
             fullWindow.addView(panel, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT));
@@ -231,7 +300,7 @@ public final class CacheMaintenanceLauncher {
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT, true);
             menu.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            // Keep the full-screen menu open during inactivity and ignore outside taps.
+            // No timeout and no outside-tap dismissal: the menu remains until user action.
             menu.setOutsideTouchable(false);
             menu.setTouchable(true);
             menu.setFocusable(true);
