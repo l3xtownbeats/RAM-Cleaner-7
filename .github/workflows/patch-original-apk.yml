@@ -47,6 +47,13 @@ jobs:
       - name: Decode original APK
         run: java -jar apktool.jar d -f original.apk -o original_decoded
 
+      - name: Inspect original MainActivity bytecode
+        run: |
+          FILE="$(find original_decoded -path '*/com/booster/ram/ramcleaner/MainActivity.smali' | head -n 1)"
+          echo "SMALI_FILE=$FILE"
+          grep -n -E 'onCreate|setContentView|invoke-virtual|invoke-direct' "$FILE" | head -n 100
+          sed -n '1,260p' "$FILE"
+
       - name: Patch original manifest and MainActivity bytecode
         run: python3 patch/patch_original_apk.py original_decoded
 
