@@ -5,111 +5,197 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.FrameLayout;
+import android.view.Window;
 import android.widget.LinearLayout;
 import android.widget.PopupWindow;
 import android.widget.TextView;
 
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+
 /**
- * Compact overlay control. Holding OK/ENTER on Android TV opens a side panel.
+ * Opens an optional-functions menu only after a long OK/ENTER press.
+ * No permanent overlay is added to the original screen.
  * Original MainActivity and its RAM-cleaning implementation are not modified.
  */
 public final class CacheMaintenanceLauncher {
-    private static final String TAG = "ramcleaner.cash.cleaner.button";
-    private static final int KEY_LONG_PRESS = 1;
     private CacheMaintenanceLauncher() {}
 
-    public static void install(final Activity activity) {
+    public static void install(Activity activity) {
         try {
-            View contentView = activity.findViewById(android.R.id.content);
-            if (!(contentView instanceof FrameLayout)) return;
-            final FrameLayout content = (FrameLayout) contentView;
-            if (content.findViewWithTag(TAG) != null) return;
+            Window window = activity.getWindow();
+            Window.Callback current = window.getCallback();
+            if (current == null) return;
 
-            final HoldMenuButton button = new HoldMenuButton(activity);
-            button.setTag(TAG);
-            button.setText("К\nЭ\nШ");
-            button.setContentDescription("Cash Killer — дополнительные функции и очистка кэша");
-            button.setTextSize(10);
-            button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-            button.setTextColor(Color.WHITE);
-            button.setGravity(Gravity.CENTER);
-            button.setSingleLine(true);
-            button.setPadding(0, dp(activity, 5), 0, dp(activity, 5));
-            button.setFocusable(true);
-            button.setClickable(true);
+            if (Proxy.isProxyClass(current.getClass())) {
+                InvocationHandler existing = Proxy.getInvocationHandler(current);
+                if (existing instanceof HoldOkInterceptor) return;
+            }
 
-            GradientDrawable shape = new GradientDrawable();
-            shape.setColor(Color.rgb(35, 91, 67));
-            shape.setCornerRadius(dp(activity, 9));
-            shape.setStroke(dp(activity, 1), Color.rgb(82, 145, 111));
-            button.setBackground(shape);
-
-            button.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View view) {
-                    // The edge tab opens the additional-functions panel.
-                    showSideFunctions(activity, button);
-                }
-            });
-            button.setOnLongClickListener(new View.OnLongClickListener() {
-                @Override public boolean onLongClick(View view) {
-                    showSideFunctions(activity, button);
-                    return true;
-                }
-            });
-
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                    dp(activity, 34), dp(activity, 76),
-                    Gravity.RIGHT | Gravity.CENTER_VERTICAL);
-            lp.rightMargin = 0;
-            content.addView(button, lp);
+            HoldOkInterceptor interceptor = new HoldOkInterceptor(activity, current);
+            Window.Callback wrapped = (Window.Callback) Proxy.newProxyInstance(
+                    CacheMaintenanceLauncher.class.getClassLoader(),
+                    new Class<?>[] { Window.Callback.class },
+                    interceptor);
+            window.setCallback(wrapped);
         } catch (Throwable ignored) {
-            // Optional cache UI must never interfere with the original RAM cleaner.
+            // The optional feature must never interfere with the original RAM cleaner.
         }
     }
 
-    /** Android TV remotes send repeated DPAD_CENTER/ENTER key-down events while held. */
-    private static final class HoldMenuButton extends TextView {
+    public static void uninstall(Activity activity) {
+        try {
+            Window window = activity.getWindow();
+            Window.Callback current = window.getCallback();
+            if (current != null && Proxy.isProxyClass(current.getClass())) {
+                InvocationHandler handler = Proxy.getInvocationHandler(current);
+                if (handler instanceof HoldOkInterceptor) {
+                    HoldOkInterceptor interceptor = (HoldOkInterceptor) handler;
+                    interceptor.dismissMenu();
+                    window.setCallback(interceptor.delegate);
+                }
+            }
+        } catch (Throwable ignored) {
+            // Cleanup is best-effort and does not affect the original activity.
+        }
+    }
+
+    /**
+     * Intercepts only repeated/long OK events. A normal short OK press is delegated
+     * unchanged to the original activity and its focused control.
+     */
+    private static final class HoldOkInterceptor implements InvocationHandler {
+        private final Activity activity;
+        private final Window.Callback delegate;
         private boolean holdHandled;
+        private PopupWindow menu;
 
-        HoldMenuButton(Activity activity) { super(activity); }
+        HoldOkInterceptor(Activity activity, Window.Callback delegate) {
+            this.activity = activity;
+            this.delegate = delegate;
+        }
 
-        @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
-            if (isOkKey(keyCode) && event.getRepeatCount() > 0) {
-                if (!holdHandled) {
-                    holdHandled = true;
-                    Object context = getContext();
-                    if (context instanceof Activity) {
-                        showSideFunctions((Activity) context, this);
+        @Override public Object invoke(Object proxy, Method method, Object[] args)
+                throws Throwable {
+            String name = method.getName();
+
+            if ("dispatchKeyEvent".equals(name) && args != null
+                    && args.length == 1 && args[0] instanceof KeyEvent) {
+                KeyEvent event = (KeyEvent) args[0];
+                int keyCode = event.getKeyCode();
+
+                if (isOkKey(keyCode)) {
+                    if (event.getAction() == KeyEvent.ACTION_DOWN
+                            && (event.getRepeatCount() > 0 || event.isLongPress())) {
+                        if (!holdHandled) {
+                            holdHandled = true;
+                            showAdditionalFunctions();
+                        }
+                        return true;
+                    }
+
+                    if (event.getAction() == KeyEvent.ACTION_UP && holdHandled) {
+                        holdHandled = false;
+                        return true;
                     }
                 }
-                return true;
             }
-            return super.onKeyDown(keyCode, event);
+
+            // Keep every other Window.Callback method and every short key press intact.
+            try {
+                return method.invoke(delegate, args);
+            } catch (InvocationTargetException error) {
+                throw error.getCause();
+            }
         }
 
-        @Override public boolean onKeyUp(int keyCode, KeyEvent event) {
-            if (isOkKey(keyCode) && holdHandled) {
-                holdHandled = false;
-                return true;
-            }
-            return super.onKeyUp(keyCode, event);
-        }
+        private void showAdditionalFunctions() {
+            if (activity.isFinishing() || menu != null && menu.isShowing()) return;
 
-        @Override public boolean onKeyLongPress(int keyCode, KeyEvent event) {
-            if (isOkKey(keyCode)) {
-                holdHandled = true;
-                Object context = getContext();
-                if (context instanceof Activity) {
-                    showSideFunctions((Activity) context, this);
+            LinearLayout panel = new LinearLayout(activity);
+            panel.setOrientation(LinearLayout.VERTICAL);
+            panel.setPadding(dp(12), dp(10), dp(12), dp(12));
+
+            GradientDrawable panelBackground = new GradientDrawable();
+            panelBackground.setColor(Color.rgb(27, 31, 35));
+            panelBackground.setCornerRadius(dp(10));
+            panelBackground.setStroke(dp(1), Color.rgb(75, 151, 111));
+            panel.setBackground(panelBackground);
+
+            TextView heading = new TextView(activity);
+            heading.setText("ДОПОЛНИТЕЛЬНЫЕ ФУНКЦИИ");
+            heading.setTextColor(Color.rgb(174, 190, 181));
+            heading.setTextSize(10);
+            heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            heading.setPadding(dp(4), dp(1), dp(4), dp(9));
+            panel.addView(heading, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            TextView cashKiller = new TextView(activity);
+            cashKiller.setText("01  Cash Killer Cleaner");
+            cashKiller.setContentDescription("01 Cash Killer Cleaner — очистка кэша");
+            cashKiller.setTextColor(Color.WHITE);
+            cashKiller.setTextSize(15);
+            cashKiller.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            cashKiller.setGravity(Gravity.CENTER_VERTICAL);
+            cashKiller.setSingleLine(true);
+            cashKiller.setPadding(dp(13), 0, dp(13), 0);
+            cashKiller.setFocusable(true);
+            cashKiller.setFocusableInTouchMode(true);
+            cashKiller.setClickable(true);
+            cashKiller.setBackground(createButtonBackground());
+
+            cashKiller.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View view) {
+                    dismissMenu();
+                    activity.startActivity(new Intent(
+                            activity, CacheMaintenanceActivity.class));
                 }
-                return true;
+            });
+
+            panel.addView(cashKiller, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+
+            int screenWidth = activity.getResources().getDisplayMetrics().widthPixels;
+            int panelWidth = Math.min(dp(286), Math.max(dp(220), screenWidth - dp(28)));
+            menu = new PopupWindow(panel, panelWidth,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, true);
+            menu.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(
+                    Color.TRANSPARENT));
+            menu.setOutsideTouchable(true);
+            menu.setTouchable(true);
+            menu.setFocusable(true);
+            menu.setElevation(dp(12));
+            menu.setOnDismissListener(new PopupWindow.OnDismissListener() {
+                @Override public void onDismiss() {
+                    menu = null;
+                }
+            });
+
+            // Show temporarily in the upper-right corner, away from the screen centre.
+            int x = Math.max(dp(8), screenWidth - panelWidth - dp(16));
+            menu.showAtLocation(activity.getWindow().getDecorView(),
+                    Gravity.TOP | Gravity.LEFT, x, dp(54));
+            cashKiller.requestFocus();
+        }
+
+        void dismissMenu() {
+            if (menu != null) {
+                PopupWindow current = menu;
+                menu = null;
+                if (current.isShowing()) current.dismiss();
             }
-            return super.onKeyLongPress(keyCode, event);
+        }
+
+        private int dp(int value) {
+            return (int) (value * activity.getResources().getDisplayMetrics().density + 0.5f);
         }
 
         private static boolean isOkKey(int keyCode) {
@@ -117,82 +203,24 @@ public final class CacheMaintenanceLauncher {
                     || keyCode == KeyEvent.KEYCODE_ENTER
                     || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER;
         }
-    }
 
-    /** Side panel is visually matched to the green control and the dark app-window style. */
-    private static void showSideFunctions(final Activity activity, View anchor) {
-        if (activity.isFinishing()) return;
-
-        LinearLayout panel = new LinearLayout(activity);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(activity, 10), dp(activity, 9),
-                dp(activity, 10), dp(activity, 9));
-
-        GradientDrawable panelBackground = new GradientDrawable();
-        panelBackground.setColor(Color.rgb(27, 31, 35));
-        panelBackground.setCornerRadius(dp(activity, 9));
-        panelBackground.setStroke(dp(activity, 1), Color.rgb(75, 151, 111));
-        panel.setBackground(panelBackground);
-
-        TextView heading = new TextView(activity);
-        heading.setText("ДОПОЛНИТЕЛЬНЫЕ ФУНКЦИИ");
-        heading.setTextColor(Color.rgb(174, 190, 181));
-        heading.setTextSize(10);
-        heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        heading.setPadding(dp(activity, 8), dp(activity, 3),
-                dp(activity, 8), dp(activity, 8));
-        panel.addView(heading);
-
-        TextView cashKiller = new TextView(activity);
-        cashKiller.setText("Cash Killer\nОчистка кэша");
-        cashKiller.setTextColor(Color.WHITE);
-        cashKiller.setTextSize(14);
-        cashKiller.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        cashKiller.setGravity(Gravity.CENTER_VERTICAL);
-        cashKiller.setPadding(dp(activity, 12), dp(activity, 9),
-                dp(activity, 12), dp(activity, 9));
-        cashKiller.setFocusable(true);
-        cashKiller.setClickable(true);
-
-        GradientDrawable itemBackground = new GradientDrawable();
-        itemBackground.setColor(Color.rgb(39, 105, 75));
-        itemBackground.setCornerRadius(dp(activity, 6));
-        cashKiller.setBackground(itemBackground);
-        cashKiller.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View view) {
-                launchCashKiller(activity);
-            }
-        });
-        panel.addView(cashKiller, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        final PopupWindow popup = new PopupWindow(panel, dp(activity, 224),
-                ViewGroup.LayoutParams.WRAP_CONTENT, true);
-        popup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
-        popup.setOutsideTouchable(true);
-        popup.setElevation(dp(activity, 10));
-        popup.setFocusable(true);
-
-        int[] location = new int[2];
-        anchor.getLocationOnScreen(location);
-        int screenWidth = activity.getResources().getDisplayMetrics().widthPixels;
-        int panelWidth = dp(activity, 224);
-        // The tab is attached to the right screen edge, so open the panel to its left.
-        int x = location[0] - panelWidth - dp(activity, 8);
-        if (x + panelWidth > screenWidth) {
-            x = screenWidth - panelWidth - dp(activity, 8);
+        private android.graphics.drawable.Drawable createButtonBackground() {
+            StateListDrawable states = new StateListDrawable();
+            states.addState(new int[] { android.R.attr.state_focused },
+                    rounded(Color.rgb(55, 139, 94), Color.rgb(151, 220, 174)));
+            states.addState(new int[] { android.R.attr.state_pressed },
+                    rounded(Color.rgb(44, 119, 80), Color.rgb(120, 190, 145)));
+            states.addState(new int[0],
+                    rounded(Color.rgb(39, 105, 75), Color.rgb(75, 151, 111)));
+            return states;
         }
-        if (x < dp(activity, 4)) x = dp(activity, 4);
-        int y = location[1] - dp(activity, 6);
-        popup.showAtLocation(anchor, Gravity.TOP | Gravity.LEFT, x, Math.max(dp(activity, 4), y));
-        cashKiller.requestFocus();
-    }
 
-    private static void launchCashKiller(Activity activity) {
-        activity.startActivity(new Intent(activity, CacheMaintenanceActivity.class));
-    }
-
-    private static int dp(Activity activity, int value) {
-        return (int) (value * activity.getResources().getDisplayMetrics().density + 0.5f);
+        private GradientDrawable rounded(int fill, int stroke) {
+            GradientDrawable shape = new GradientDrawable();
+            shape.setColor(fill);
+            shape.setCornerRadius(dp(7));
+            shape.setStroke(dp(1), stroke);
+            return shape;
+        }
     }
 }
