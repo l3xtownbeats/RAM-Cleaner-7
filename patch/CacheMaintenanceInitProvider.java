@@ -9,7 +9,7 @@ import android.database.Cursor;
 import android.net.Uri;
 
 /**
- * Registers the optional cache-button overlay without modifying MainActivity or its DEX.
+ * Installs the optional long-OK menu without modifying MainActivity or its DEX.
  */
 public final class CacheMaintenanceInitProvider extends ContentProvider {
     @Override public boolean onCreate() {
@@ -29,7 +29,12 @@ public final class CacheMaintenanceInitProvider extends ContentProvider {
             @Override public void onActivityStopped(Activity activity) {}
             @Override public void onActivitySaveInstanceState(Activity activity,
                                                                android.os.Bundle state) {}
-            @Override public void onActivityDestroyed(Activity activity) {}
+            @Override public void onActivityDestroyed(Activity activity) {
+                if ("com.booster.ram.ramcleaner.MainActivity".equals(
+                        activity.getClass().getName())) {
+                    CacheMaintenanceLauncher.uninstall(activity);
+                }
+            }
         });
         return true;
     }
