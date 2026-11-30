@@ -21,6 +21,7 @@ existing_permissions = {
 for permission in (
     "android.permission.KILL_BACKGROUND_PROCESSES",
     "android.permission.QUERY_ALL_PACKAGES",
+    "android.permission.MANAGE_EXTERNAL_STORAGE",
 ):
     if permission not in existing_permissions:
         node = ET.Element("uses-permission")
@@ -41,6 +42,7 @@ if not any(x.get(A("name")) in (activity_name, ".CacheMaintenanceActivity")
     activity.set(A("name"), ".CacheMaintenanceActivity")
     activity.set(A("label"), "Обслуживание кэша")
     activity.set(A("exported"), "false")
+    activity.set(A("theme"), "@android:style/Theme.Translucent.NoTitleBar")
 
 tree.write(str(MANIFEST), encoding="utf-8", xml_declaration=True)
 
