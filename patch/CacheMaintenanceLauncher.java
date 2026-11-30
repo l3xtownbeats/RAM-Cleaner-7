@@ -72,11 +72,13 @@ public final class CacheMaintenanceLauncher {
 
     private static void showExtraFunctions(final Activity activity, View anchor) {
         PopupMenu menu = new PopupMenu(activity, anchor);
-        menu.getMenu().add("Cash Killer — очистка кэша")
-                .setOnMenuItemClickListener(item -> {
-                    launchCashKiller(activity);
-                    return true;
-                });
+        android.view.MenuItem item = menu.getMenu().add("Cash Killer — очистка кэша");
+        item.setOnMenuItemClickListener(new android.view.MenuItem.OnMenuItemClickListener() {
+            @Override public boolean onMenuItemClick(android.view.MenuItem selected) {
+                launchCashKiller(activity);
+                return true;
+            }
+        });
         menu.show();
     }
 
