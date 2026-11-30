@@ -32,19 +32,20 @@ public final class CacheMaintenanceLauncher {
 
             final HoldMenuButton button = new HoldMenuButton(activity);
             button.setTag(TAG);
-            button.setText("Cash Cleaner");
-            button.setTextSize(13);
+            button.setText("CC");
+            button.setContentDescription("Cash Cleaner — очистка кэша");
+            button.setTextSize(12);
             button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
             button.setTextColor(Color.WHITE);
             button.setGravity(Gravity.CENTER);
             button.setSingleLine(true);
-            button.setPadding(dp(activity, 14), 0, dp(activity, 14), 0);
+            button.setPadding(0, 0, 0, 0);
             button.setFocusable(true);
             button.setClickable(true);
 
             GradientDrawable shape = new GradientDrawable();
             shape.setColor(Color.rgb(31, 126, 82));
-            shape.setCornerRadius(dp(activity, 20));
+            shape.setCornerRadius(dp(activity, 22));
             shape.setStroke(dp(activity, 1), Color.rgb(115, 220, 160));
             button.setBackground(shape);
 
@@ -62,9 +63,10 @@ public final class CacheMaintenanceLauncher {
             });
 
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, dp(activity, 40),
-                    Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-            lp.bottomMargin = dp(activity, 8);
+                    dp(activity, 44), dp(activity, 44),
+                    Gravity.BOTTOM | Gravity.RIGHT);
+            lp.rightMargin = dp(activity, 10);
+            lp.bottomMargin = dp(activity, 10);
             content.addView(button, lp);
         } catch (Throwable ignored) {
             // Optional cache UI must never interfere with the original RAM cleaner.
