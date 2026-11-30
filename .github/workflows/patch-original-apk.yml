@@ -1,0 +1,101 @@
+name: Patch original RAM Cleaner 7 APK
+
+on:
+  push:
+    branches:
+      - feature/cache-maintenance-android-tv
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  patch-original:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK packages
+        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: Download original APK
+        run: |
+          curl --location --fail --retry 3 --output original.apk \
+            "https://raw.githubusercontent.com/l3xtownbeats/RAM-Cleaner-TV-ANDROID-TV-GOOGLE-TV/c32ed2a2c6db1eee03230e1b1efd42ff66235de3/RAM%20Cleaner%207.apk"
+          test -s original.apk
+          unzip -t original.apk
+          sha256sum original.apk
+
+      - name: Download Apktool
+        run: |
+          curl --location --fail --retry 3 --output apktool.jar \
+            "https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar"
+          test -s apktool.jar
+
+      - name: Decode original APK
+        run: java -jar apktool.jar d -f original.apk -o original_decoded
+
+      - name: Patch original manifest and MainActivity bytecode
+        run: python3 patch/patch_original_apk.py original_decoded
+
+      - name: Compile the cache extension into a secondary DEX
+        run: |
+          mkdir -p build/classes build/dex
+          ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+          javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" \
+            -d build/classes \
+            patch/CacheMaintenanceLauncher.java \
+            patch/CacheMaintenanceActivity.java
+          find build/classes -name '*.class' -print0 | \
+            xargs -0 "$ANDROID_HOME/build-tools/35.0.0/d8" \
+              --min-api 16 --lib "$ANDROID_JAR" --output build/dex
+          test -s build/dex/classes.dex
+          cp build/dex/classes.dex original_decoded/classes2.dex
+          unzip -l original.apk | grep -q 'classes.dex'
+
+      - name: Rebuild original APK with additions
+        run: java -jar apktool.jar b original_decoded -o rebuilt-unsigned.apk
+
+      - name: Align and sign APK
+        run: |
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          "$BUILD_TOOLS/zipalign" -f -p 4 rebuilt-unsigned.apk rebuilt-aligned.apk
+          keytool -genkeypair -noprompt -keystore ram-cleaner-debug.keystore \
+            -storepass android -keypass android -alias ramcleaner \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=RAM Cleaner 7, OU=Android TV, O=RAM Cleaner, C=US"
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks ram-cleaner-debug.keystore --ks-key-alias ramcleaner \
+            --ks-pass pass:android --key-pass pass:android \
+            --out RAM-Cleaner-7-original-plus-cache.apk rebuilt-aligned.apk
+          "$BUILD_TOOLS/apksigner" verify --verbose RAM-Cleaner-7-original-plus-cache.apk
+
+      - name: Verify package and preserved original DEX
+        run: |
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          "$BUILD_TOOLS/aapt" dump badging RAM-Cleaner-7-original-plus-cache.apk | head -n 8
+          unzip -t RAM-Cleaner-7-original-plus-cache.apk
+          unzip -l RAM-Cleaner-7-original-plus-cache.apk | grep -E 'classes(2)?\.dex'
+          unzip -p RAM-Cleaner-7-original-plus-cache.apk classes2.dex > /tmp/cache-extension.dex
+          test -s /tmp/cache-extension.dex
+          grep -q 'CacheMaintenanceLauncher;->install' original_decoded/smali*/com/booster/ram/ramcleaner/MainActivity.smali
+
+      - name: Upload patched original APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: RAM-Cleaner-7-original-plus-cache
+          path: RAM-Cleaner-7-original-plus-cache.apk
+          if-no-files-found: error
+          retention-days: 90
