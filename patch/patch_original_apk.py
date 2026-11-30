@@ -16,20 +16,8 @@ package_name = manifest.get("package")
 if not package_name:
     raise SystemExit("ERROR: package attribute missing from original manifest")
 
-existing_permissions = {
-    node.get(A("name"))
-    for node in manifest.findall("uses-permission")
-}
-for permission in (
-    "android.permission.KILL_BACKGROUND_PROCESSES",
-    "android.permission.MANAGE_EXTERNAL_STORAGE",
-):
-    if permission not in existing_permissions:
-        node = ET.Element("uses-permission")
-        node.set(A("name"), permission)
-        app = manifest.find("application")
-        index = list(manifest).index(app) if app is not None else len(manifest)
-        manifest.insert(index, node)
+# The optional cache module does not require broad storage or process permissions.
+# Existing permissions in the original APK are left exactly as they were.
 
 application = manifest.find("application")
 if application is None:
@@ -47,7 +35,7 @@ if activity is None:
     activity = ET.SubElement(application, "activity")
 activity.set(A("name"), activity_name)
 activity.set(A("exported"), "false")
-activity.set(A("theme"), "@android:style/Theme.Translucent.NoTitleBar")
+activity.set(A("theme"), "@android:style/Theme.DeviceDefault.NoActionBar")
 
 provider_name = ".CacheMaintenanceInitProvider"
 provider = next((x for x in application.findall("provider")
@@ -64,5 +52,5 @@ provider.set(A("initOrder"), "100")
 tree.write(str(MANIFEST), encoding="utf-8", xml_declaration=True)
 print("MANIFEST_PATCH_OK")
 print("Original package: " + package_name)
-print("Registered translucent cache-maintenance activity and init provider; original app label preserved")
+print("Registered cache-maintenance activity and init provider; original app label preserved")
 print("No original smali, classes.dex, or RAM-cleaning method was modified")
