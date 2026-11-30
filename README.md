@@ -30,3 +30,5 @@ Workflow **Android APK build** запускается автоматически
 
 
 Original APK integration workflow is under validation.
+
+Cache extension is integrated into the original APK build path.
