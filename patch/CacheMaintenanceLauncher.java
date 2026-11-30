@@ -176,6 +176,7 @@ public final class CacheMaintenanceLauncher {
             menu.setOnDismissListener(new PopupWindow.OnDismissListener() {
                 @Override public void onDismiss() {
                     menu = null;
+                    holdHandled = false;
                 }
             });
 
