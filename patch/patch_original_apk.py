@@ -66,8 +66,8 @@ method = source[method_start.start():method_end]
 suffix = source[method_end:]
 
 pattern = re.compile(
-    r"(?m)^(\s*invoke-virtual\s+\{[^}]+\}, "
-    r"Landroid/app/Activity;->setContentView\((?:I|Landroid/view/View;)\)V\s*)$"
+    r"(?m)^([ \t]*invoke-virtual(?:/range)?\s+\{[^}]+\}, "
+    r"L[^;]+;->setContentView\((?:I|Landroid/view/View;)\)V[ \t]*)$"
 )
 matches = list(pattern.finditer(method))
 if not matches:
