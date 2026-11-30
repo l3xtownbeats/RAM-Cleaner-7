@@ -222,8 +222,6 @@ public final class CacheMaintenanceLauncher {
             panel.setLayoutParams(panelParams);
             panel.setPadding(dp(20), dp(20), dp(20), dp(20));
             panel.setBackgroundColor(Color.rgb(27, 31, 35));
-            panel.addView(cashKiller, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(58)));
             fullWindow.addView(panel, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT));
