@@ -6,6 +6,12 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
+import android.view.animation.AlphaAnimation;
+import android.view.animation.Animation;
+import android.view.animation.AnimationSet;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.ScaleAnimation;
+import android.widget.FrameLayout;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -195,25 +201,40 @@ public final class CacheMaintenanceLauncher {
 
             cashKiller.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View view) {
-                    dismissMenu();
-                    activity.startActivity(new Intent(
-                            activity, CacheMaintenanceActivity.class));
+                    cashKiller.setEnabled(false);
+                    closeMenuSmoothlyAndLaunch();
                 }
             });
 
             panel.addView(cashKiller, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
 
-            int screenWidth = activity.getResources().getDisplayMetrics().widthPixels;
-            int panelWidth = Math.min(dp(286), Math.max(dp(220), screenWidth - dp(28)));
-            menu = new PopupWindow(panel, panelWidth,
-                    ViewGroup.LayoutParams.WRAP_CONTENT, true);
-            menu.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(
-                    Color.TRANSPARENT));
+            // Full-window overlay: exactly follows the original app window bounds.
+            FrameLayout fullWindow = new FrameLayout(activity);
+            fullWindow.setLayoutParams(new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT));
+            fullWindow.setBackground(new ColorDrawable(0x66000000));
+
+            LinearLayout.LayoutParams panelParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT);
+            panel.setLayoutParams(panelParams);
+            panel.setPadding(dp(20), dp(20), dp(20), dp(20));
+            panel.setBackgroundColor(Color.rgb(27, 31, 35));
+            panel.addView(cashKiller, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(58)));
+            fullWindow.addView(panel, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT));
+
+            menu = new PopupWindow(fullWindow,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT, true);
+            menu.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             menu.setOutsideTouchable(true);
             menu.setTouchable(true);
             menu.setFocusable(true);
-            menu.setElevation(dp(12));
             menu.setOnDismissListener(new PopupWindow.OnDismissListener() {
                 @Override public void onDismiss() {
                     menu = null;
@@ -221,11 +242,51 @@ public final class CacheMaintenanceLauncher {
                 }
             });
 
-            // Show temporarily in the upper-right corner, away from the screen centre.
-            int x = Math.max(dp(8), screenWidth - panelWidth - dp(16));
             menu.showAtLocation(activity.getWindow().getDecorView(),
-                    Gravity.TOP | Gravity.LEFT, x, dp(54));
+                    Gravity.CENTER, 0, 0);
+            animateOpen(fullWindow);
             cashKiller.requestFocus();
+        }
+
+        private void animateOpen(View view) {
+            AnimationSet set = new AnimationSet(true);
+            set.setInterpolator(new DecelerateInterpolator());
+            set.addAnimation(new AlphaAnimation(0.0f, 1.0f));
+            set.addAnimation(new ScaleAnimation(
+                    0.985f, 1.0f, 0.985f, 1.0f,
+                    Animation.RELATIVE_TO_SELF, 0.5f,
+                    Animation.RELATIVE_TO_SELF, 0.5f));
+            set.setDuration(180L);
+            view.startAnimation(set);
+        }
+
+        private void closeMenuSmoothlyAndLaunch() {
+            final PopupWindow current = menu;
+            final View content = current == null ? null : current.getContentView();
+            if (current == null || !current.isShowing() || content == null) {
+                dismissMenu();
+                activity.startActivity(new Intent(activity, CacheMaintenanceActivity.class));
+                return;
+            }
+
+            AnimationSet set = new AnimationSet(true);
+            set.setInterpolator(new DecelerateInterpolator());
+            set.addAnimation(new AlphaAnimation(1.0f, 0.0f));
+            set.addAnimation(new ScaleAnimation(
+                    1.0f, 0.985f, 1.0f, 0.985f,
+                    Animation.RELATIVE_TO_SELF, 0.5f,
+                    Animation.RELATIVE_TO_SELF, 0.5f));
+            set.setDuration(220L);
+            set.setAnimationListener(new Animation.AnimationListener() {
+                @Override public void onAnimationStart(Animation animation) {}
+                @Override public void onAnimationRepeat(Animation animation) {}
+                @Override public void onAnimationEnd(Animation animation) {
+                    if (current.isShowing()) current.dismiss();
+                    activity.startActivity(new Intent(
+                            activity, CacheMaintenanceActivity.class));
+                }
+            });
+            content.startAnimation(set);
         }
 
         void dismissMenu() {
