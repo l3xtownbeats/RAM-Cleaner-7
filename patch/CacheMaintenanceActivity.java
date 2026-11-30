@@ -29,9 +29,14 @@ public class CacheMaintenanceActivity extends Activity {
 
         // Always clear this app's own private cache, which needs no special permission.
         long removed = deleteContents(getCacheDir());
-        File[] external = getExternalCacheDirs();
-        if (external != null) {
-            for (File directory : external) removed += deleteContents(directory);
+        if (Build.VERSION.SDK_INT >= 19) {
+            File[] external = getExternalCacheDirs();
+            if (external != null) {
+                for (File directory : external) removed += deleteContents(directory);
+            }
+        } else {
+            File external = getExternalCacheDir();
+            removed += deleteContents(external);
         }
 
         if (Build.VERSION.SDK_INT >= 30) {
