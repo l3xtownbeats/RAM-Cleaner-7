@@ -10,6 +10,8 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Window;
 import android.widget.LinearLayout;
 import android.widget.PopupWindow;
@@ -40,6 +42,7 @@ public final class CacheMaintenanceLauncher {
             }
 
             HoldOkInterceptor interceptor = new HoldOkInterceptor(activity, current);
+            interceptor.installTouchLongPress();
             Window.Callback wrapped = (Window.Callback) Proxy.newProxyInstance(
                     CacheMaintenanceLauncher.class.getClassLoader(),
                     new Class<?>[] { Window.Callback.class },
@@ -76,12 +79,60 @@ public final class CacheMaintenanceLauncher {
         private final Window.Callback delegate;
         private boolean holdHandled;
         private PopupWindow menu;
+        private final Handler uiHandler = new Handler(Looper.getMainLooper());
+        private int touchSearchAttempts;
 
         HoldOkInterceptor(Activity activity, Window.Callback delegate) {
             this.activity = activity;
             this.delegate = delegate;
         }
 
+        /** Attach long-touch handling to the existing RAM button without replacing
+         * its original short-click listener. */
+        void installTouchLongPress() {
+            if (activity.isFinishing()) return;
+            activity.getWindow().getDecorView().post(new Runnable() {
+                @Override public void run() {
+                    View target = findRamButton((ViewGroup) activity.getWindow().getDecorView());
+                    if (target != null) {
+                        target.setOnLongClickListener(new View.OnLongClickListener() {
+                            @Override public boolean onLongClick(View view) {
+                                showAdditionalFunctions();
+                                return true;
+                            }
+                        });
+                    } else if (touchSearchAttempts++ < 12 && !activity.isFinishing()) {
+                        uiHandler.postDelayed(new Runnable() {
+                            @Override public void run() { installTouchLongPress(); }
+                        }, 250L);
+                    }
+                }
+            });
+        }
+
+        private View findRamButton(ViewGroup parent) {
+            for (int i = 0; i < parent.getChildCount(); i++) {
+                View child = parent.getChildAt(i);
+                if (isRamButton(child)) return child;
+                if (child instanceof ViewGroup) {
+                    View found = findRamButton((ViewGroup) child);
+                    if (found != null) return found;
+                }
+            }
+            return null;
+        }
+
+        private boolean isRamButton(View view) {
+            if (!view.isClickable()) return false;
+            CharSequence label = null;
+            if (view instanceof TextView) label = ((TextView) view).getText();
+            if (label == null || label.length() == 0) label = view.getContentDescription();
+            if (label == null) return false;
+            String value = label.toString().toLowerCase(java.util.Locale.ROOT).replace('ё', 'е');
+            boolean clean = value.contains("очист") || value.contains("clean") || value.contains("убрат");
+            boolean ram = value.contains("ram") || value.contains("оператив") || value.contains("памят");
+            return clean && ram;
+        }
         @Override public Object invoke(Object proxy, Method method, Object[] args)
                 throws Throwable {
             String name = method.getName();
