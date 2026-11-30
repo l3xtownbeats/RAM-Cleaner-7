@@ -35,7 +35,7 @@ if activity is None:
     activity = ET.SubElement(application, "activity")
 activity.set(A("name"), activity_name)
 activity.set(A("exported"), "false")
-activity.set(A("theme"), "@android:style/Theme.DeviceDefault.NoActionBar")
+activity.set(A("theme"), "@android:style/Theme.DeviceDefault.Dialog.NoActionBar")
 
 provider_name = ".CacheMaintenanceInitProvider"
 provider = next((x for x in application.findall("provider")
