@@ -169,17 +169,18 @@ public final class CacheMaintenanceLauncher {
 
             // Full-screen, responsive dark/emerald interface shared by phone and Android TV.
             FrameLayout fullWindow = new FrameLayout(activity);
-            fullWindow.setBackgroundColor(Color.rgb(8, 15, 17));
+            fullWindow.setBackgroundColor(Color.argb(155, 0, 0, 0));
 
             LinearLayout panel = new LinearLayout(activity);
             panel.setOrientation(LinearLayout.VERTICAL);
-            panel.setPadding(dp(28), dp(26), dp(28), dp(24));
+            panel.setPadding(dp(24), dp(22), dp(24), dp(20));
 
-            GradientDrawable panelBackground = new GradientDrawable(
-                    GradientDrawable.Orientation.TL_BR,
-                    new int[] { Color.rgb(13, 25, 27), Color.rgb(20, 34, 31),
-                            Color.rgb(10, 17, 20) });
+            GradientDrawable panelBackground = new GradientDrawable();
+            panelBackground.setColor(Color.rgb(16, 24, 32));
+            panelBackground.setCornerRadius(dp(10));
+            panelBackground.setStroke(dp(1), Color.rgb(58, 76, 91));
             panel.setBackground(panelBackground);
+            panel.setElevation(dp(14));
 
             LinearLayout brandRow = new LinearLayout(activity);
             brandRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -195,14 +196,14 @@ public final class CacheMaintenanceLauncher {
 
             TextView sectionNumber = new TextView(activity);
             sectionNumber.setText("01  /  01");
-            sectionNumber.setTextColor(Color.rgb(139, 190, 160));
+            sectionNumber.setTextColor(Color.rgb(190, 205, 218));
             sectionNumber.setTextSize(11);
             sectionNumber.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
             sectionNumber.setPadding(dp(10), dp(6), dp(10), dp(6));
             GradientDrawable badge = new GradientDrawable();
-            badge.setColor(Color.rgb(27, 55, 43));
+            badge.setColor(Color.rgb(35, 51, 65));
             badge.setCornerRadius(dp(20));
-            badge.setStroke(dp(1), Color.rgb(59, 112, 82));
+            badge.setStroke(dp(1), Color.rgb(74, 96, 116));
             sectionNumber.setBackground(badge);
             brandRow.addView(sectionNumber);
             panel.addView(brandRow, new LinearLayout.LayoutParams(
@@ -218,21 +219,21 @@ public final class CacheMaintenanceLauncher {
 
             TextView description = new TextView(activity);
             description.setText("Инструменты обслуживания устройства");
-            description.setTextColor(Color.rgb(155, 174, 166));
+            description.setTextColor(Color.rgb(207, 216, 224));
             description.setTextSize(14);
             description.setPadding(0, 0, 0, dp(22));
             panel.addView(description);
 
             View accentLine = new View(activity);
             GradientDrawable accent = new GradientDrawable();
-            accent.setColor(Color.rgb(75, 181, 119));
+            accent.setColor(Color.rgb(111, 151, 181));
             accent.setCornerRadius(dp(2));
             accentLine.setBackground(accent);
             panel.addView(accentLine, new LinearLayout.LayoutParams(dp(54), dp(3)));
 
             TextView actionLabel = new TextView(activity);
             actionLabel.setText("ОЧИСТКА");
-            actionLabel.setTextColor(Color.rgb(139, 190, 160));
+            actionLabel.setTextColor(Color.rgb(158, 173, 185));
             actionLabel.setTextSize(10);
             actionLabel.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
             actionLabel.setPadding(0, dp(30), 0, dp(10));
@@ -257,7 +258,7 @@ public final class CacheMaintenanceLauncher {
 
             TextView cashSubtitle = new TextView(activity);
             cashSubtitle.setText("Запустить очистку доступного кэша");
-            cashSubtitle.setTextColor(Color.rgb(193, 218, 202));
+            cashSubtitle.setTextColor(Color.rgb(207, 216, 224));
             cashSubtitle.setTextSize(12);
             cashSubtitle.setPadding(0, dp(6), 0, 0);
             cashKiller.addView(cashSubtitle);
@@ -285,16 +286,18 @@ public final class CacheMaintenanceLauncher {
 
             TextView footer = new TextView(activity);
             footer.setText("Выберите функцию кнопкой OK   •   Для выхода нажмите Назад");
-            footer.setTextColor(Color.rgb(125, 148, 139));
+            footer.setTextColor(Color.rgb(158, 173, 185));
             footer.setTextSize(11);
             footer.setGravity(Gravity.CENTER_VERTICAL);
             footer.setPadding(0, dp(18), 0, 0);
             panel.addView(footer, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-            fullWindow.addView(panel, new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT));
+            int panelWidth = Math.min(
+                    activity.getResources().getDisplayMetrics().widthPixels - dp(40), dp(560));
+            FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
+                    panelWidth, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+            fullWindow.addView(panel, panelParams);
 
             menu = new PopupWindow(fullWindow,
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -379,11 +382,11 @@ public final class CacheMaintenanceLauncher {
         private android.graphics.drawable.Drawable createButtonBackground() {
             StateListDrawable states = new StateListDrawable();
             states.addState(new int[] { android.R.attr.state_focused },
-                    rounded(Color.rgb(55, 139, 94), Color.rgb(151, 220, 174)));
+                    rounded(Color.rgb(56, 78, 96), Color.rgb(173, 196, 216)));
             states.addState(new int[] { android.R.attr.state_pressed },
-                    rounded(Color.rgb(44, 119, 80), Color.rgb(120, 190, 145)));
+                    rounded(Color.rgb(47, 67, 83), Color.rgb(132, 157, 179)));
             states.addState(new int[0],
-                    rounded(Color.rgb(39, 105, 75), Color.rgb(75, 151, 111)));
+                    rounded(Color.rgb(37, 54, 69), Color.rgb(78, 101, 121)));
             return states;
         }
 
