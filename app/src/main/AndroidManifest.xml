@@ -9,7 +9,7 @@
     <application
         android:allowBackup="false"
         android:label="RAM Cleaner 7"
-        android:theme="@android:style/Theme.Material.NoActionBar"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         android:usesCleartextTraffic="false">
         <activity
             android:name=".CacheMaintenanceActivity"
