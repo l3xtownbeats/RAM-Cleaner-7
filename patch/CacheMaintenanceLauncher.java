@@ -87,21 +87,19 @@ public final class CacheMaintenanceLauncher {
             this.delegate = delegate;
         }
 
-        /** Attach long-touch handling to the existing RAM button without replacing
-         * its original short-click listener. */
+        /** Bind to the exact RAM display container from the original APK.
+         * Its resource ID is R.id.ram_frame (0x7f070005); the old text search
+         * could never reliably identify the original touch area. */
         void installTouchLongPress() {
             if (activity.isFinishing()) return;
             activity.getWindow().getDecorView().post(new Runnable() {
                 @Override public void run() {
-                    View target = findRamButton((ViewGroup) activity.getWindow().getDecorView());
+                    int id = activity.getResources().getIdentifier(
+                            "ram_frame", "id", activity.getPackageName());
+                    View target = id == 0 ? null : activity.findViewById(id);
                     if (target != null) {
-                        target.setOnLongClickListener(new View.OnLongClickListener() {
-                            @Override public boolean onLongClick(View view) {
-                                showAdditionalFunctions();
-                                return true;
-                            }
-                        });
-                    } else if (touchSearchAttempts++ < 12 && !activity.isFinishing()) {
+                        attachLongPress(target);
+                    } else if (touchSearchAttempts++ < 20 && !activity.isFinishing()) {
                         uiHandler.postDelayed(new Runnable() {
                             @Override public void run() { installTouchLongPress(); }
                         }, 250L);
@@ -110,29 +108,21 @@ public final class CacheMaintenanceLauncher {
             });
         }
 
-        private View findRamButton(ViewGroup parent) {
-            for (int i = 0; i < parent.getChildCount(); i++) {
-                View child = parent.getChildAt(i);
-                if (isRamButton(child)) return child;
-                if (child instanceof ViewGroup) {
-                    View found = findRamButton((ViewGroup) child);
-                    if (found != null) return found;
+        private void attachLongPress(View view) {
+            view.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override public boolean onLongClick(View pressed) {
+                    showAdditionalFunctions();
+                    return true;
+                }
+            });
+            if (view instanceof ViewGroup) {
+                ViewGroup group = (ViewGroup) view;
+                for (int i = 0; i < group.getChildCount(); i++) {
+                    attachLongPress(group.getChildAt(i));
                 }
             }
-            return null;
         }
 
-        private boolean isRamButton(View view) {
-            if (!view.isClickable()) return false;
-            CharSequence label = null;
-            if (view instanceof TextView) label = ((TextView) view).getText();
-            if (label == null || label.length() == 0) label = view.getContentDescription();
-            if (label == null) return false;
-            String value = label.toString().toLowerCase(java.util.Locale.ROOT).replace('ё', 'е');
-            boolean clean = value.contains("очист") || value.contains("clean") || value.contains("убрат");
-            boolean ram = value.contains("ram") || value.contains("оператив") || value.contains("памят");
-            return clean && ram;
-        }
         @Override public Object invoke(Object proxy, Method method, Object[] args)
                 throws Throwable {
             String name = method.getName();
