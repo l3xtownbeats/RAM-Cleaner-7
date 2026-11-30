@@ -24,3 +24,6 @@ Workflow **Android APK build** запускается автоматически
 ## Важно
 
 Репозиторий содержит собираемый Android-проект с applicationId `com.booster.ram.ramcleaner` и реализованной командой очистки RAM. Это новая исходная реализация проекта для дальнейшей сборки и проверки на Android TV/Google TV, а не бинарная модификация исходного APK 1.0.
+
+
+Сборка выполняется в GitHub Actions с JDK 17 и Android SDK Build Tools.
