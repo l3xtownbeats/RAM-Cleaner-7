@@ -6,6 +6,7 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.Build;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
@@ -105,9 +106,13 @@ public final class CacheMaintenanceActivity extends Activity {
 
     private void clearOwnCache() {
         long removed = deleteContents(getCacheDir());
-        File[] external = getExternalCacheDirs();
-        if (external != null) {
-            for (File directory : external) removed += deleteContents(directory);
+        if (Build.VERSION.SDK_INT >= 19) {
+            File[] external = getExternalCacheDirs();
+            if (external != null) {
+                for (File directory : external) removed += deleteContents(directory);
+            }
+        } else {
+            removed += deleteContents(getExternalCacheDir());
         }
         result.setText("Готово. Удалено временных данных: " + formatBytes(removed));
     }
