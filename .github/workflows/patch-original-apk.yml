@@ -36,7 +36,7 @@ jobs:
             "https://raw.githubusercontent.com/l3xtownbeats/RAM-Cleaner-TV-ANDROID-TV-GOOGLE-TV/c32ed2a2c6db1eee03230e1b1efd42ff66235de3/RAM%20Cleaner%207.apk"
           test -s original.apk
           unzip -t original.apk
-          sha256sum original.apk
+          unzip -l original.apk | grep 'classes.dex'
 
       - name: Download Apktool
         run: |
@@ -47,22 +47,16 @@ jobs:
       - name: Decode original APK
         run: java -jar apktool.jar d -f original.apk -o original_decoded
 
-      - name: Inspect original MainActivity bytecode
-        run: |
-          FILE="$(find original_decoded -path '*/com/booster/ram/ramcleaner/MainActivity.smali' | head -n 1)"
-          echo "SMALI_FILE=$FILE"
-          grep -n -E 'onCreate|setContentView|invoke-virtual|invoke-direct' "$FILE" | head -n 100
-          sed -n '1,260p' "$FILE"
-
-      - name: Patch original manifest and MainActivity bytecode
+      - name: Patch manifest only
         run: python3 patch/patch_original_apk.py original_decoded
 
-      - name: Compile the cache extension into a secondary DEX
+      - name: Compile cache extension into secondary DEX
         run: |
           mkdir -p build/classes build/dex
           ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
           javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" \
             -d build/classes \
+            patch/CacheMaintenanceInitProvider.java \
             patch/CacheMaintenanceLauncher.java \
             patch/CacheMaintenanceActivity.java
           find build/classes -name '*.class' -print0 | \
@@ -70,10 +64,20 @@ jobs:
               --min-api 16 --lib "$ANDROID_JAR" --output build/dex
           test -s build/dex/classes.dex
           cp build/dex/classes.dex original_decoded/classes2.dex
-          unzip -l original.apk | grep -q 'classes.dex'
 
-      - name: Rebuild original APK with additions
+      - name: Rebuild manifest and resources
         run: java -jar apktool.jar b original_decoded -o rebuilt-unsigned.apk
+
+      - name: Restore original classes.dex byte-for-byte
+        run: |
+          mkdir -p original-dex
+          unzip -p original.apk classes.dex > original-dex/classes.dex
+          test -s original-dex/classes.dex
+          zip -d rebuilt-unsigned.apk classes.dex
+          (cd original-dex && zip -q "$GITHUB_WORKSPACE/rebuilt-unsigned.apk" classes.dex)
+          unzip -p rebuilt-unsigned.apk classes.dex > /tmp/restored-classes.dex
+          cmp original-dex/classes.dex /tmp/restored-classes.dex
+          echo "PASS: original classes.dex is byte-for-byte identical"
 
       - name: Align and sign APK
         run: |
@@ -86,23 +90,29 @@ jobs:
           "$BUILD_TOOLS/apksigner" sign \
             --ks ram-cleaner-debug.keystore --ks-key-alias ramcleaner \
             --ks-pass pass:android --key-pass pass:android \
-            --out RAM-Cleaner-7-original-plus-cache.apk rebuilt-aligned.apk
-          "$BUILD_TOOLS/apksigner" verify --verbose RAM-Cleaner-7-original-plus-cache.apk
+            --out RAM-Cleaner-7-Cash-Cleaner-fixed.apk rebuilt-aligned.apk
+          "$BUILD_TOOLS/apksigner" verify --verbose RAM-Cleaner-7-Cash-Cleaner-fixed.apk
 
-      - name: Verify package and preserved original DEX
+      - name: Verify original DEX, extension DEX, package and APK
         run: |
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
-          "$BUILD_TOOLS/aapt" dump badging RAM-Cleaner-7-original-plus-cache.apk | head -n 8
-          unzip -t RAM-Cleaner-7-original-plus-cache.apk
-          unzip -l RAM-Cleaner-7-original-plus-cache.apk | grep -E 'classes(2)?\.dex'
-          unzip -p RAM-Cleaner-7-original-plus-cache.apk classes2.dex > /tmp/cache-extension.dex
-          test -s /tmp/cache-extension.dex
-          grep -q 'CacheMaintenanceLauncher;->install' original_decoded/smali*/com/booster/ram/ramcleaner/MainActivity.smali
+          "$BUILD_TOOLS/aapt" dump badging RAM-Cleaner-7-Cash-Cleaner-fixed.apk | head -n 8
+          unzip -t RAM-Cleaner-7-Cash-Cleaner-fixed.apk
+          unzip -p original.apk classes.dex > /tmp/original.dex
+          unzip -p RAM-Cleaner-7-Cash-Cleaner-fixed.apk classes.dex > /tmp/final.dex
+          cmp /tmp/original.dex /tmp/final.dex
+          unzip -p RAM-Cleaner-7-Cash-Cleaner-fixed.apk classes2.dex > /tmp/extension.dex
+          test -s /tmp/extension.dex
+          grep -a -q 'CacheMaintenanceInitProvider' /tmp/extension.dex
+          grep -a -q 'CacheMaintenanceLauncher' /tmp/extension.dex
+          "$BUILD_TOOLS/aapt" dump xmltree RAM-Cleaner-7-Cash-Cleaner-fixed.apk AndroidManifest.xml | \
+            grep -E 'CacheMaintenance|MANAGE_EXTERNAL_STORAGE|Cash Cleaner'
+          echo "PASS: original RAM DEX unchanged; cache feature is isolated in classes2.dex"
 
       - name: Upload patched original APK
         uses: actions/upload-artifact@v4
         with:
-          name: RAM-Cleaner-7-original-plus-cache
-          path: RAM-Cleaner-7-original-plus-cache.apk
+          name: RAM-Cleaner-7-Cash-Cleaner-fixed
+          path: RAM-Cleaner-7-Cash-Cleaner-fixed.apk
           if-no-files-found: error
           retention-days: 90
