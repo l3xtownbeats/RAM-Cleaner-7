@@ -15,6 +15,8 @@ import android.view.animation.ScaleAnimation;
 import android.widget.FrameLayout;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.ViewConfiguration;
 import android.view.View;
 import android.view.ViewGroup;
 import android.os.Handler;
@@ -49,7 +51,6 @@ public final class CacheMaintenanceLauncher {
             }
 
             HoldOkInterceptor interceptor = new HoldOkInterceptor(activity, current);
-            interceptor.installTouchLongPress();
             Window.Callback wrapped = (Window.Callback) Proxy.newProxyInstance(
                     CacheMaintenanceLauncher.class.getClassLoader(),
                     new Class<?>[] { Window.Callback.class },
@@ -87,46 +88,54 @@ public final class CacheMaintenanceLauncher {
         private boolean holdHandled;
         private PopupWindow menu;
         private final Handler uiHandler = new Handler(Looper.getMainLooper());
-        private int touchSearchAttempts;
+        private Runnable touchLongPressTask;
+        private long touchDownTime;
+        private float touchDownX;
+        private float touchDownY;
+        private boolean touchConsumed;
 
         HoldOkInterceptor(Activity activity, Window.Callback delegate) {
             this.activity = activity;
             this.delegate = delegate;
         }
 
-        /** Bind to the exact RAM display container from the original APK.
-         * Its resource ID is R.id.ram_frame (0x7f070005); the old text search
-         * could never reliably identify the original touch area. */
-        void installTouchLongPress() {
-            if (activity.isFinishing()) return;
-            activity.getWindow().getDecorView().post(new Runnable() {
-                @Override public void run() {
-                    int id = activity.getResources().getIdentifier(
-                            "ram_frame", "id", activity.getPackageName());
-                    View target = id == 0 ? null : activity.findViewById(id);
-                    if (target != null) {
-                        attachLongPress(target);
-                    } else if (touchSearchAttempts++ < 20 && !activity.isFinishing()) {
-                        uiHandler.postDelayed(new Runnable() {
-                            @Override public void run() { installTouchLongPress(); }
-                        }, 250L);
+        /** Observe touch at Window.Callback level; never replace original View listeners. */
+        private void observeTouch(MotionEvent event) {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                cancelTouchTask();
+                touchDownTime = event.getDownTime();
+                touchDownX = event.getX();
+                touchDownY = event.getY();
+                touchLongPressTask = new Runnable() {
+                    @Override public void run() {
+                        touchLongPressTask = null;
+                        if (activity.isFinishing() || (menu != null && menu.isShowing())) return;
+                        touchConsumed = true;
+                        View decor = activity.getWindow().getDecorView();
+                        MotionEvent cancel = MotionEvent.obtain(touchDownTime,
+                                android.os.SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL,
+                                touchDownX, touchDownY, 0);
+                        decor.dispatchTouchEvent(cancel);
+                        cancel.recycle();
+                        showAdditionalFunctions();
                     }
-                }
-            });
+                };
+                uiHandler.postDelayed(touchLongPressTask, ViewConfiguration.getLongPressTimeout());
+            } else if (action == MotionEvent.ACTION_MOVE) {
+                float dx = event.getX() - touchDownX;
+                float dy = event.getY() - touchDownY;
+                int slop = ViewConfiguration.get(activity).getScaledTouchSlop();
+                if (dx * dx + dy * dy > slop * slop) cancelTouchTask();
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                cancelTouchTask();
+            }
         }
 
-        private void attachLongPress(View view) {
-            view.setOnLongClickListener(new View.OnLongClickListener() {
-                @Override public boolean onLongClick(View pressed) {
-                    showAdditionalFunctions();
-                    return true;
-                }
-            });
-            if (view instanceof ViewGroup) {
-                ViewGroup group = (ViewGroup) view;
-                for (int i = 0; i < group.getChildCount(); i++) {
-                    attachLongPress(group.getChildAt(i));
-                }
+        private void cancelTouchTask() {
+            if (touchLongPressTask != null) {
+                uiHandler.removeCallbacks(touchLongPressTask);
+                touchLongPressTask = null;
             }
         }
 
@@ -134,6 +143,16 @@ public final class CacheMaintenanceLauncher {
                 throws Throwable {
             String name = method.getName();
 
+            if ("dispatchTouchEvent".equals(name) && args != null
+                    && args.length == 1 && args[0] instanceof MotionEvent) {
+                MotionEvent touch = (MotionEvent) args[0];
+                if (touchConsumed) {
+                    if (touch.getActionMasked() == MotionEvent.ACTION_UP
+                            || touch.getActionMasked() == MotionEvent.ACTION_CANCEL) touchConsumed = false;
+                    return true;
+                }
+                observeTouch(touch);
+            }
             if ("dispatchKeyEvent".equals(name) && args != null
                     && args.length == 1 && args[0] instanceof KeyEvent) {
                 KeyEvent event = (KeyEvent) args[0];
