@@ -231,7 +231,8 @@ public final class CacheMaintenanceLauncher {
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT, true);
             menu.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            menu.setOutsideTouchable(true);
+            // Keep the full-screen menu open during inactivity and ignore outside taps.
+            menu.setOutsideTouchable(false);
             menu.setTouchable(true);
             menu.setFocusable(true);
             menu.setOnDismissListener(new PopupWindow.OnDismissListener() {
