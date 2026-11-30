@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""Patch the decoded original APK without replacing its original MainActivity implementation."""
+"""Add cache UI components to the original APK manifest without editing any original DEX."""
 import pathlib
-import re
 import sys
 import xml.etree.ElementTree as ET
 
@@ -13,6 +12,9 @@ A = lambda name: "{" + ANDROID + "}" + name
 
 tree = ET.parse(str(MANIFEST))
 manifest = tree.getroot()
+package_name = manifest.get("package")
+if not package_name:
+    raise SystemExit("ERROR: package attribute missing from original manifest")
 
 existing_permissions = {
     node.get(A("name"))
@@ -20,75 +22,45 @@ existing_permissions = {
 }
 for permission in (
     "android.permission.KILL_BACKGROUND_PROCESSES",
-    "android.permission.QUERY_ALL_PACKAGES",
     "android.permission.MANAGE_EXTERNAL_STORAGE",
 ):
     if permission not in existing_permissions:
         node = ET.Element("uses-permission")
         node.set(A("name"), permission)
-        # Permissions belong before <application>.
         app = manifest.find("application")
         index = list(manifest).index(app) if app is not None else len(manifest)
         manifest.insert(index, node)
 
 application = manifest.find("application")
 if application is None:
-    raise SystemExit("ERROR: <application> not found in decoded manifest")
+    raise SystemExit("ERROR: <application> not found in original manifest")
 
-activity_name = "com.booster.ram.ramcleaner.CacheMaintenanceActivity"
-if not any(x.get(A("name")) in (activity_name, ".CacheMaintenanceActivity")
-           for x in application.findall("activity")):
+activity_name = ".CacheMaintenanceActivity"
+activity = next((x for x in application.findall("activity")
+                if x.get(A("name")) in (
+                    activity_name,
+                    package_name + ".CacheMaintenanceActivity")), None)
+if activity is None:
     activity = ET.SubElement(application, "activity")
-    activity.set(A("name"), ".CacheMaintenanceActivity")
-    activity.set(A("label"), "Обслуживание кэша")
-    activity.set(A("exported"), "false")
-    activity.set(A("theme"), "@android:style/Theme.Translucent.NoTitleBar")
+activity.set(A("name"), activity_name)
+activity.set(A("label"), "Cash Cleaner")
+activity.set(A("exported"), "false")
+activity.set(A("theme"), "@android:style/Theme.Translucent.NoTitleBar")
+
+provider_name = ".CacheMaintenanceInitProvider"
+provider = next((x for x in application.findall("provider")
+                 if x.get(A("name")) in (
+                     provider_name,
+                     package_name + ".CacheMaintenanceInitProvider")), None)
+if provider is None:
+    provider = ET.SubElement(application, "provider")
+provider.set(A("name"), provider_name)
+provider.set(A("authorities"), package_name + ".cachecleaner.init")
+provider.set(A("exported"), "false")
+provider.set(A("initOrder"), "100")
 
 tree.write(str(MANIFEST), encoding="utf-8", xml_declaration=True)
-
-candidates = list(ROOT.glob("smali*/com/booster/ram/ramcleaner/MainActivity.smali"))
-if not candidates:
-    # Apktool may use the plain smali directory without a wildcard directory match.
-    candidates = list(ROOT.rglob("MainActivity.smali"))
-if len(candidates) != 1:
-    raise SystemExit("ERROR: expected one MainActivity.smali; found: " +
-                     ", ".join(str(p) for p in candidates))
-
-path = candidates[0]
-source = path.read_text(encoding="utf-8")
-method_start = re.search(r"(?m)^\.method[^\n]* onCreate\(Landroid/os/Bundle;\)V\s*$", source)
-if not method_start:
-    raise SystemExit("ERROR: MainActivity.onCreate(Bundle) not found")
-
-method_end = source.find(".end method", method_start.end())
-if method_end < 0:
-    raise SystemExit("ERROR: end of MainActivity.onCreate not found")
-prefix = source[:method_start.start()]
-method = source[method_start.start():method_end]
-suffix = source[method_end:]
-
-pattern = re.compile(
-    r"(?m)^([ \t]*invoke-virtual(?:/range)?\s+\{[^}]+\}, "
-    r"L[^;]+;->setContentView\((?:I|Landroid/view/View;)\)V[ \t]*)$"
-)
-matches = list(pattern.finditer(method))
-if not matches:
-    raise SystemExit("ERROR: setContentView call not found in onCreate; "
-                     "refusing to alter unknown bytecode")
-
-if "CacheMaintenanceLauncher;->install" not in method:
-    match = matches[-1]
-    insertion = (
-        match.group(1) + "\n"
-        + "    invoke-static {p0}, "
-        + "Lcom/booster/ram/ramcleaner/CacheMaintenanceLauncher;"
-        + "->install(Landroid/app/Activity;)V"
-    )
-    method = method[:match.start()] + insertion + method[match.end():]
-    path.write_text(prefix + method + suffix, encoding="utf-8")
-
-print("PATCH_OK")
-print("manifest: " + str(MANIFEST))
-print("MainActivity patched: " + str(path))
-print("Permissions: KILL_BACKGROUND_PROCESSES, QUERY_ALL_PACKAGES")
-print("CacheMaintenanceActivity registered")
+print("MANIFEST_PATCH_OK")
+print("Original package: " + package_name)
+print("Registered translucent Cash Cleaner activity and init provider")
+print("No original smali, classes.dex, or RAM-cleaning method was modified")
