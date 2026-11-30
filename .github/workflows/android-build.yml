@@ -1,10 +1,6 @@
 name: Android APK build
 
 on:
-  push:
-    branches:
-      - main
-      - feature/cache-maintenance-android-tv
   workflow_dispatch:
 
 jobs:
