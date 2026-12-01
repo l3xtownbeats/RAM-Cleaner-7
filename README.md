@@ -1,2 +1,2 @@
-# RAM-Cleaner-7
+# RAM-Cleaner
 RAM CLEANER 
